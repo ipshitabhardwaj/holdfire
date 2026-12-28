@@ -1,5 +1,6 @@
 """holdfire: migrate, serve, worker, auth, mailbox, sequence tools and the demo."""
 import argparse
+import os
 import json
 import secrets
 import sys
@@ -41,6 +42,10 @@ def main(argv=None) -> int:
     live = sub.add_parser("verify-reply", help="live check: a real reply holds the follow-up")
     live.add_argument("--mailbox", required=True)
     live.add_argument("--recipient", required=True)
+    web = sub.add_parser("web-demo", help="the live reply check as a web page")
+    web.add_argument("--mailbox", default=os.environ.get("HOLDFIRE_DEMO_MAILBOX"))
+    web.add_argument("--recipient", default=os.environ.get("HOLDFIRE_ALLOWED_RECIPIENTS", "").split(",")[0])
+    web.add_argument("--port", type=int, default=8800)
     args = p.parse_args(argv)
     log.configure()
 
@@ -63,6 +68,12 @@ def main(argv=None) -> int:
     if args.cmd == "verify-reply":
         from .verify_reply import verify_reply
         return verify_reply(settings, args.mailbox, args.recipient)
+
+    if args.cmd == "web-demo":
+        from .web_demo import serve
+        if not args.mailbox:
+            raise SystemExit("Pass --mailbox, or set HOLDFIRE_DEMO_MAILBOX.")
+        return serve(settings, args.mailbox, args.recipient, args.port)
 
     hf = settings.build()
 

@@ -94,6 +94,18 @@ It emails the recipient, waits for you to reply and press Enter, then runs the w
 throwaway database and shortens the 24-hour minimum gap to one second. Press Enter without replying to see
 the follow-up go out instead.
 
+## Web demo
+
+The live reply check as a web page: two buttons and plain-English results. On Windows, save your settings once
+(outside the repository), then double-click `start-demo.bat`:
+
+```bat
+(echo set "HOLDFIRE_SECRET_KEY=%HOLDFIRE_SECRET_KEY%"& echo set "HOLDFIRE_ALLOWED_RECIPIENTS=<other test account>"& echo set "HOLDFIRE_DEMO_MAILBOX=<sender>") > "%USERPROFILE%\.holdfire-env.bat"
+```
+
+It needs Docker Desktop running and a connected mailbox (`holdfire auth`). Elsewhere, run `holdfire web-demo`.
+It sends real email and listens on 127.0.0.1 only.
+
 ## What depends on you
 
 Reading REVIEW; marking sent truthfully; thinking before override or dismiss; cancelling after contact on

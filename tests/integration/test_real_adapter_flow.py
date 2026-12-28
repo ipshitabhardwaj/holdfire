@@ -1,5 +1,7 @@
 """The whole system with the REAL adapter over a mocked HTTP transport (not Google)."""
 import random
+import re
+import threading
 import uuid
 
 import httpx
@@ -13,7 +15,8 @@ from holdfire.config import Cipher, Settings
 from holdfire.domain.clock import FakeClock
 from holdfire.gmail.real import RealGmail
 from holdfire.verify_gmail import verify_gmail
-from holdfire.verify_reply import verify_reply
+from holdfire.verify_reply import session, verify_reply
+from holdfire.web_demo import make_server
 from mock_gmail_http import MockGmail
 
 ME, THEM = "me@example.test", "friend@example.test"
@@ -111,3 +114,31 @@ def test_verify_reply_command_against_the_mock(setup, replies, capsys):
     sends = sum(p.endswith("/drafts/send") for _, p in server.requests)
     assert (code, sends) == ((0, 1) if replies else (2, 2))
     assert ("HELD" if replies else "SENT:") in capsys.readouterr().out
+
+
+def test_web_demo_holds_after_a_reply_and_refuses_outsiders(setup):
+    hf, server, clock, mailbox, database = setup
+    key = Fernet.generate_key().decode()
+    hf.api.add_mailbox(ME, "tok", Cipher(key).encrypt(CREDS))
+    settings = Settings(database["app"], database["owner"], "holdfire_app", "fake", "unused", (THEM,), key)
+    with session(settings, ME, THEM, gmail=hf.gmail, clock=clock) as test:
+        web = make_server(test, sleep_seconds=0)
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{web.server_address[1]}"
+        try:
+            with httpx.Client(base_url=base, trust_env=False) as client:
+                token = re.search(r'"token": "([^"]+)"', client.get("/").text)[1]
+                auth = {"X-Demo-Token": token}
+                assert client.post("/send").status_code == 403
+                assert client.post("/send", headers={**auth, "Host": "evil.example"}).status_code == 403
+                assert not server.requests
+                assert client.post("/send", headers=auth).status_code == 200
+                assert client.post("/send", headers=auth).status_code == 200      # starting again is fine
+                clock.advance(seconds=20)
+                server.inbound(THEM, "Thanks.", list(server.messages.values())[-1]["threadId"])
+                result = client.post("/check", headers=auth).json()
+        finally:
+            web.shutdown()
+            web.server_close()
+    assert result["outcome"] == "HELD" and result["calls"] == 0
+    assert sum(p.endswith("/drafts/send") for _, p in server.requests) == 2      # only the first emails

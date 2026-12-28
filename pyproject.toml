@@ -26,3 +26,6 @@ testpaths = ["tests"]
 pythonpath = ["src", "tests"]
 addopts = "-q"
 timeout = 120
+
+[tool.setuptools.package-data]
+holdfire = ["*.html", "**/*.sql"]
