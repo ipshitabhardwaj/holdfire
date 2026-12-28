@@ -3,6 +3,20 @@
 Sends follow-ups to an email you already sent, and holds fire when it should not: a reply (anywhere), an
 out-of-office, a bounce, a manual follow-up, or an unknown send outcome.
 
+## See it
+
+**Something goes wrong while sending.** How many copies does the recipient get? (Simulation: fake mailbox and
+simulated clock. The "simple sender" is a small retrying program written for this comparison.)
+
+![Break it page: the simple sender delivers 2 copies, Holdfire 1](docs/images/break-it.gif)
+
+**The recipient has already answered**, so the follow-up is held. (Screenshot taken with a mock mailbox and example
+addresses.)
+
+<img src="docs/images/held.png" alt="Demo page showing Follow-up held" width="480">
+
+## What it guarantees
+
 **It does not deliver exactly once.** Until a person overrides, the database authorises at most one
 possibly-delivered attempt per follow-up. After an override, the old and new attempts can both arrive.
 
