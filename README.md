@@ -106,6 +106,9 @@ The live reply check as a web page: two buttons and plain-English results. On Wi
 It needs Docker Desktop running and a connected mailbox (`holdfire auth`). Elsewhere, run `holdfire web-demo`.
 It sends real email and listens on 127.0.0.1 only.
 
+The page links to **Break it** (`/lab`): a simple retrying sender and Holdfire go through a lost response, a crash
+and two workers at once, and the page counts the copies received. It is a simulation with a fake mailbox.
+
 ## What depends on you
 
 Reading REVIEW; marking sent truthfully; thinking before override or dismiss; cancelling after contact on

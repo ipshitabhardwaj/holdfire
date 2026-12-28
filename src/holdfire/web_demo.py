@@ -10,17 +10,19 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 
+from .lab import SCENARIOS, run_scenario
 from .observability import log
 from .verify_reply import FOLLOW_UP, session
 
 
-def make_server(test, port: int = 0, sleep_seconds: float = 5) -> ThreadingHTTPServer:
+def make_server(test, port: int = 0, sleep_seconds: float = 5, lab=None) -> ThreadingHTTPServer:
     token = secrets.token_urlsafe(24)
     lock = threading.Lock()                          # one action at a time
     wait = threading.Event()
-    page = files("holdfire").joinpath("web_demo.html").read_text(encoding="utf-8")
     info = {"token": token, "sender": test.mailbox_email, "recipient": test.recipient, "followUp": FOLLOW_UP}
-    page = page.replace("__INFO__", json.dumps(info).replace("<", "\\u003c"))
+    data = json.dumps(info).replace("<", "\\u003c")
+    pages = {path: files("holdfire").joinpath(name).read_text(encoding="utf-8").replace("__INFO__", data)
+             for path, name in (("/", "web_demo.html"), ("/lab", "lab.html"))}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -40,9 +42,9 @@ def make_server(test, port: int = 0, sleep_seconds: float = 5) -> ThreadingHTTPS
             return self.headers.get("Host") in (f"127.0.0.1:{port_}", f"localhost:{port_}")
 
         def do_GET(self):
-            if not self._local() or self.path != "/":
+            if not self._local() or self.path not in pages:
                 return self._reply(404, b"{}")
-            self._reply(200, page.encode(), "text/html")
+            self._reply(200, pages[self.path].encode(), "text/html")
 
         def do_POST(self):
             if not self._local() or not secrets.compare_digest(self.headers.get("X-Demo-Token", ""), token):
@@ -55,6 +57,8 @@ def make_server(test, port: int = 0, sleep_seconds: float = 5) -> ThreadingHTTPS
                 elif self.path == "/check" and test.sequence_id:
                     wait.wait(sleep_seconds)         # give Gmail a moment to show the reply
                     out = test.check()
+                elif lab and self.path.startswith("/lab/") and self.path[5:] in SCENARIOS:
+                    out = lab(self.path[5:])
                 else:
                     return self._reply(404, b"{}")
                 self._reply(200, json.dumps(out).encode())
@@ -70,7 +74,7 @@ def make_server(test, port: int = 0, sleep_seconds: float = 5) -> ThreadingHTTPS
 
 def serve(settings, mailbox_email: str, recipient: str, port: int) -> int:
     with session(settings, mailbox_email, recipient) as test:
-        server = make_server(test, port)
+        server = make_server(test, port, lab=lambda name: run_scenario(settings, name))
         url = f"http://127.0.0.1:{server.server_address[1]}/"
         print(f"\nDemo is ready at {url}\nKeep this window open. Press Ctrl+C here to stop.\n")
         webbrowser.open(url)

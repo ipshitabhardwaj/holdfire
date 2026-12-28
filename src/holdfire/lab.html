@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Holdfire: break it</title>
+<style>
+:root{--ink:#17202a;--soft:#5d6975;--line:#dde2e7;--bg:#f6f7f9;--blue:#2457d6;--green:#146c43;--greenbg:#e5f4ec;--red:#a3231b;--redbg:#fdebea}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,"Segoe UI",sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 20px 50px}
+h1{font-size:30px;margin:0 0 4px}
+.sub{color:var(--soft);margin:0 0 18px}
+.note{font-size:14px;color:var(--soft);border:1px dashed #b7c0ca;border-radius:9px;padding:9px 13px}
+.buttons{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+button{font:600 16px system-ui,"Segoe UI",sans-serif;background:#fff;color:var(--blue);border:2px solid var(--blue);border-radius:9px;padding:11px 17px;cursor:pointer}
+button[aria-pressed=true]{background:var(--blue);color:#fff}
+button:disabled{opacity:.55;cursor:default}
+.cols{display:none;grid-template-columns:1fr 1fr;gap:14px}
+.col{border-radius:14px;padding:18px 20px;background:#fff;border:1px solid var(--line)}
+.col h2{font-size:18px;margin:0}
+.num{font-size:76px;font-weight:700;line-height:1.1;margin-top:10px}
+.label{color:var(--soft);margin:0 0 10px}
+.bad{background:var(--redbg)}.bad .num{color:var(--red)}
+.good{background:var(--greenbg)}.good .num{color:var(--green)}
+li{margin:6px 0}
+ol{padding-left:20px;margin:0}
+#error{color:var(--red);font-weight:600}
+a{color:var(--blue)}
+@media(max-width:640px){.cols{grid-template-columns:1fr !important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Break it</h1>
+  <p class="sub">One follow-up is due. Something goes wrong. How many copies does the other person get?</p>
+  <p class="note">Simulation: fake mailbox and simulated clock. Holdfire's code and database are real.
+  The "simple sender" is a small retrying program written for this comparison, not a real product.</p>
+  <div class="buttons">
+    <button data-s="timeout" aria-pressed="false">Gmail's answer gets lost</button>
+    <button data-s="crash" aria-pressed="false">App crashes after sending</button>
+    <button data-s="workers" aria-pressed="false">Two workers at once</button>
+  </div>
+  <p id="error" role="alert"></p>
+  <div class="cols" aria-live="polite">
+    <section class="col" id="simple"><h2>Simple sender</h2><div class="num"></div><p class="label"></p><ol></ol></section>
+    <section class="col" id="holdfire"><h2>Holdfire</h2><div class="num"></div><p class="label"></p><ol></ol></section>
+  </div>
+  <p><a href="/">Back to the real Gmail demo</a></p>
+</main>
+<script>
+const info = __INFO__;
+const buttons = [...document.querySelectorAll("button")];
+buttons.forEach(b => b.onclick = async () => {
+  const error = document.querySelector("#error"), cols = document.querySelector(".cols");
+  error.textContent = ""; cols.style.display = "none";
+  buttons.forEach(x => { x.disabled = true; x.setAttribute("aria-pressed", x === b); });
+  try {
+    const r = await fetch("/lab/" + b.dataset.s, {method: "POST", headers: {"X-Demo-Token": info.token}});
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || "Request failed. Reload the page.");
+    for (const id of ["simple", "holdfire"]) {
+      const box = document.getElementById(id), d = data[id];
+      box.className = "col " + (d.emails === 1 ? "good" : "bad");
+      box.querySelector(".num").textContent = d.emails;
+      box.querySelector(".label").textContent = d.emails === 1 ? "copy received" : "copies received";
+      box.querySelector("ol").replaceChildren(...d.steps.map(t => Object.assign(document.createElement("li"), {textContent: t})));
+    }
+    cols.style.display = "grid";
+  } catch (e) { error.textContent = e.message; }
+  buttons.forEach(x => x.disabled = false);
+});
+</script>
+</body>
+</html>
