@@ -1,0 +1,5 @@
+.git
+.env
+client_secret*.json
+*.pickle*
+tests
